@@ -1,6 +1,13 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 
+# Cloudinary with fallback
+try:
+    from cloudinary.models import CloudinaryField
+    CLOUDINARY_AVAILABLE = True
+except ImportError:
+    CLOUDINARY_AVAILABLE = False
+
 
 class User(AbstractUser):
     ROLE_CHOICES = [
@@ -14,22 +21,25 @@ class User(AbstractUser):
         default=False, help_text="For Bank Officers - requires admin approval"
     )
     phone_number = models.CharField(max_length=20, blank=True)
-    profile_picture = models.ImageField(
-        upload_to="profile_pictures/", blank=True, null=True
+
+    # Cloudinary with fallback
+    profile_picture = (
+        CloudinaryField('image', blank=True, null=True)
+        if CLOUDINARY_AVAILABLE
+        else models.ImageField(upload_to="profile_pictures/", blank=True, null=True)
     )
+    nid_card_front = (
+        CloudinaryField('raw', blank=True, null=True, help_text="Upload NID card front side")
+        if CLOUDINARY_AVAILABLE
+        else models.FileField(upload_to="nid_cards/", blank=True, null=True)
+    )
+    nid_card_back = (
+        CloudinaryField('raw', blank=True, null=True, help_text="Upload NID card back side")
+        if CLOUDINARY_AVAILABLE
+        else models.FileField(upload_to="nid_cards/", blank=True, null=True)
+    )
+
     is_verified = models.BooleanField(default=False)
-    nid_card_front = models.FileField(
-        upload_to="nid_cards/",
-        blank=True,
-        null=True,
-        help_text="Upload NID card front side",
-    )
-    nid_card_back = models.FileField(
-        upload_to="nid_cards/",
-        blank=True,
-        null=True,
-        help_text="Upload NID card back side",
-    )
     nid_verified = models.BooleanField(
         default=False, help_text="Whether NID has been verified by bank officer"
     )
@@ -77,16 +87,19 @@ class FarmerProfile(models.Model):
     annual_income = models.DecimalField(
         max_digits=12, decimal_places=2, help_text="Annual income in BDT"
     )
-    land_documents = models.FileField(
-        upload_to="farmer_documents/", blank=True, null=True
+
+    # Cloudinary with fallback
+    land_documents = (
+        CloudinaryField('raw', blank=True, null=True)
+        if CLOUDINARY_AVAILABLE
+        else models.FileField(upload_to="farmer_documents/", blank=True, null=True)
     )
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
         return f"{self.user.username}'s Profile"
-
-
 class LoanType(models.Model):
     name = models.CharField(max_length=100, unique=True)
     interest_rate = models.DecimalField(
